@@ -486,8 +486,13 @@ select.form-control { -webkit-appearance: none; }
       <input class="form-control" id="taikkin-kyukei" type="number" placeholder="0" inputmode="numeric">
     </div>
     <div class="form-group">
-      <label class="form-label">交通費（円）</label>
-      <input class="form-control" id="taikkin-transport" type="number" placeholder="0" inputmode="numeric">
+      <label class="form-label">交通費（円）<span style="color:#ff3b30;font-weight:700">　※必ず入力</span></label>
+      <input class="form-control" id="taikkin-transport" type="number" placeholder="例：480（往復の合計）" inputmode="numeric"
+        oninput="taikkinTransportCheck_()">
+      <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:600">
+        <input type="checkbox" id="taikkin-transport-none" style="width:20px;height:20px" onchange="taikkinTransportCheck_()"> 今日は交通費なし（0円）
+      </label>
+      <div id="taikkin-transport-err" style="display:none;color:#ff3b30;font-size:13px;margin-top:6px;font-weight:600">交通費を入力するか、「今日は交通費なし」にチェックしてください</div>
     </div>
     <div class="form-group">
       <label class="form-label">備考</label>
@@ -1060,10 +1065,35 @@ async function submitKyukeiEnd() {
   } catch(e) { toast('❌ 通信エラー', 3000); } finally { hideLoading(); }
 }
 
+// 交通費：入力するか「交通費なし」にチェックしないと退勤できない
+function taikkinTransportCheck_() {
+  const el = document.getElementById('taikkin-transport');
+  const none = document.getElementById('taikkin-transport-none').checked;
+  if (none) el.value = '';
+  el.disabled = none;
+  const ok = none || (el.value.trim() !== '' && parseFloat(el.value) > 0);
+  el.style.borderColor = ok ? '' : '#ff3b30';
+  document.getElementById('taikkin-transport-err').style.display = 'none';
+  return ok;
+}
+
 async function submitTaikkin() {
   const time     = document.getElementById('taikkin-time').value || nowTime();
   const kyukei   = parseInt(document.getElementById('taikkin-kyukei').value) || 0;
-  const transport= parseFloat(document.getElementById('taikkin-transport').value) || 0;
+  const trEl     = document.getElementById('taikkin-transport');
+  const trNone   = document.getElementById('taikkin-transport-none').checked;
+  const trVal    = trEl.value.trim();
+  if (!trNone && (trVal === '' || !(parseFloat(trVal) > 0))) {
+    const err = document.getElementById('taikkin-transport-err');
+    err.textContent = (trVal !== '' && parseFloat(trVal) === 0)
+      ? '0円の時は、下の「今日は交通費なし」にチェックしてください'
+      : '交通費を入力するか、「今日は交通費なし」にチェックしてください';
+    err.style.display = 'block';
+    trEl.style.borderColor = '#ff3b30';
+    trEl.focus();
+    return;
+  }
+  const transport= trNone ? 0 : (parseFloat(trVal) || 0);
   const memo     = document.getElementById('taikkin-memo').value;
   showLoading('退勤を記録中...');
   try {
@@ -1680,6 +1710,11 @@ function openModal(id) {
   }
   // 退勤モーダルを開くとき、休憩開始・終了の記録から休憩時間を自動計算
   if (id === 'm-taikkin') {
+    // 交通費は毎回空にして、自分で入れてもらう
+    const trEl = document.getElementById('taikkin-transport');
+    trEl.value = ''; trEl.disabled = false; trEl.style.borderColor = '';
+    document.getElementById('taikkin-transport-none').checked = false;
+    document.getElementById('taikkin-transport-err').style.display = 'none';
     const kyukeiEl = document.getElementById('taikkin-kyukei');
     if (kyukeiEl) {
       let totalBreakMins = 0;
